@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0" />
+  <!-- Content Security Policy to prevent XSS attacks while allowing necessary resources -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com/ https://cdnjs.cloudflare.com/ https://storage.ko-fi.com/; style-src 'self' 'unsafe-inline' https://unpkg.com/ https://cdnjs.cloudflare.com/ https://fonts.googleapis.com/; img-src 'self' data: https:; connect-src 'self'; font-src 'self' https://cdnjs.cloudflare.com/ https://fonts.gstatic.com/ https://fonts.googleapis.com/; worker-src 'self' blob:; frame-src 'self' https://storage.ko-fi.com/">
+  <title>
+    ConvoKeep - Private AI Conversation Archive | Store Claude and ChatGPT
+    Chats
+  </title>
+  <meta name="description"
+    content="ConvoKeep is a privacy-first tool to archive, search, and browse your AI conversations from ChatGPT, Claude, and other LLMs. All data stays in your browser via IndexedDB." />
+
+  <!-- Open Graph / Social Media Tags -->
+  <meta property="og:title" content="ConvoKeep - Private AI Conversation Archive" />
+  <meta property="og:description"
+    content="Store, search, and view your AI conversations locally with privacy-first design. No cloud storage or API keys required." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://convokeepai.com/" />
+  <meta property="og:image" content="./assets/og-image.jpg" />
+
+  <!-- Twitter Card Tags -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="ConvoKeep - Private AI Conversation Archive" />
+  <meta name="twitter:description"
+    content="Store, search, and view your AI conversations locally with privacy-first design." />
+  <meta name="twitter:image" content="./assets/og-image.jpg" />
+
+  <!-- SEO Meta Tags -->
+  <meta name="keywords"
+    content="AI conversation archive, ChatGPT history, Claude chats, LLM conversations, privacy-first, local storage" />
+  <meta name="author" content="ConvoKeep" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://convokeepai.com/" />
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32x32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="/assets/icons/favicon-16x16.png" />
+  <link rel="manifest" href="./manifest.json" />
+  <!-- <link rel="mask-icon" href="/assets/icons/safari-pinned-tab.svg" color="#7287fd"> -->
+  <meta name="msapplication-TileColor" content="#7287fd" />
+  <meta name="msapplication-TileImage" content="/assets/icons/mstile-144x144.png" />
+  <meta name="msapplication-config" content="./browserconfig.xml" />
+  <meta name="theme-color" content="#7287fd" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+
+  <!-- Preload Critical Assets -->
+  <link rel="preload" href="css/main.css" as="style" />
+
+  <!-- Modular CSS -->
+  <link rel="stylesheet" href="css/main.css" />
+
+  <!-- Inline script to prevent flash of incorrect theme -->
+  <script>
+    (function () {
+      var userSelectedTheme =
+        localStorage.getItem("theme-user-selected") === "true";
+      var savedTheme = localStorage.getItem("theme");
+      var prefersDark =
+        window.matchMedia &&
+        window.matchMedia("(prefers-color-scheme: dark)").matches;
+
+      // Set theme based on user preference or OS setting
+      var theme =
+        userSelectedTheme && savedTheme
+          ? savedTheme
+          : prefersDark
+            ? "dark"
+            : "light";
+      document.documentElement.setAttribute("data-theme", theme);
+    })();
+  </script>
+
+  <!-- Async load non-critical JS -->
+  <!-- JSZip library for handling uploads -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.7.1/jszip.min.js" defer></script>
+  <!-- Markdown-it for rendering markdown -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/markdown-it/13.0.1/markdown-it.min.js" defer></script>
+  <!-- Highlight.js for code syntax highlighting -->
+  <link rel="stylesheet" href="https://unpkg.com/@catppuccin/highlightjs@1.0.0/css/catppuccin-latte.css"
+    id="hljs-theme" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.7.0/highlight.min.js" defer></script>
+  <script>
+    // Load appropriate highlight.js theme based on data-theme
+    document.addEventListener("DOMContentLoaded", function () {
+      const isDark =
+        document.documentElement.getAttribute("data-theme") === "dark";
+      const themeLink = document.getElementById("hljs-theme");
+      if (isDark && themeLink) {
+        themeLink.href =
+          "https://unpkg.com/@catppuccin/highlightjs@1.0.0/css/catppuccin-mocha.css";
+      }
+    });
+  </script>
+</head>
+
+<body>
+  <!-- Skip Navigation Link for Accessibility -->
+  <a href="#main-content" class="skip-to-main-content">Skip to main content</a>
+
+  <div class="viewer-container">
+    <!-- Mobile nav toggle (only visible on mobile) -->
+    <button id="mobile-nav-toggle" class="mobile-nav-toggle" aria-label="Open conversation list">
+      <span class="menu-icon" aria-hidden="true">☰</span>
+    </button>
+
+    <!-- Mobile navigation overlay -->
+    <div id="mobile-nav-overlay" class="mobile-nav-overlay"></div>
+
+    <header class="menu-bar" role="banner">
+      <div class="menu-brand">
+        <h1><a href="/" title="ConvoKeep Home">ConvoKeep</a></h1>
+      </div>
+
+      <div class="search-desktop">
+        <fuzzy-search-bar id="conversation-search" placeholder="Search conversations..." min-score="0.3"
+          max-results="50" debounce-time="300"></fuzzy-search-bar>
+      </div>
+
+      <div class="buy-button">
+        <script type="text/javascript" src="https://storage.ko-fi.com/cdn/widget/Widget_2.js"></script>
+        <script type="text/javascript">
+          kofiwidget2.init("Donate", "#fab387", "A0A71C1NZF");
+          kofiwidget2.draw();
+        </script>
+      </div>
+      <div class="menu-container">
+        <!-- Desktop menu toggle - hidden on mobile -->
+        <button id="menu-toggle" class="menu-toggle desktop-only" aria-expanded="false" aria-label="Toggle menu">
+          <span class="menu-icon" aria-hidden="true">☰</span>
+        </button>
+        <nav id="main-menu" class="main-menu" aria-label="Main navigation">
+          <div class="menu-items">
+            <a href="mailto:chriswahlfeldt@gmail.com?subject=ConvoKeep%20Feedback" class="menu-item"
+              aria-label="Send feedback">
+              <span class="menu-item-icon" aria-hidden="true">💬</span>
+              <span class="menu-item-text">Send Feedback</span>
+            </a>
+            <button id="upload-button" class="menu-item" aria-label="Upload conversations">
+              <span class="menu-item-icon" aria-hidden="true">📁</span>
+              <span class="menu-item-text">Upload Files</span>
+            </button>
+            <button id="theme-toggle" class="menu-item" aria-label="Toggle between light and dark theme">
+              <span class="menu-item-icon" id="theme-icon">🌙</span>
+              <span class="menu-item-text">Switch to <span id="theme-label">Dark</span> Mode</span>
+            </button>
+            <button id="menu-reset-db-btn" class="menu-item danger-item" aria-label="Reset database">
+              <span class="menu-item-icon" aria-hidden="true">🗑️</span>
+              <span class="menu-item-text">Reset Database</span>
+            </button>
+          </div>
+        </nav>
+      </div>
+    </header>
+
+    <!-- Header with Search and Navigation -->
+    <div class="viewer-content">
+      <!-- Sidebar with conversation list -->
+      <aside class="conversation-sidebar" role="complementary" aria-label="Conversation list">
+        <!-- Mobile menu dropdown toggle -->
+        <div class="mobile-menu-dropdown">
+          <button id="mobile-menu-dropdown-toggle" class="mobile-menu-dropdown-toggle" aria-expanded="false"
+            aria-label="Toggle menu options">
+            <span class="mobile-menu-dropdown-icon">•••</span>
+            <span class="mobile-menu-dropdown-text">More options</span>
+            <span class="mobile-menu-dropdown-arrow">›</span>
+          </button>
+
+          <!-- Mobile menu grid - only visible when dropdown is open -->
+          <div id="mobile-menu-grid" class="mobile-menu-grid mobile-only">
+            <a href="mailto:chriswahlfeldt@gmail.com?subject=ConvoKeep%20Feedback" class="mobile-menu-item"
+              aria-label="Send feedback">
+              <span class="mobile-menu-icon">💬</span>
+              <span class="mobile-menu-text">Feedback</span>
+            </a>
+            <button id="mobile-upload-button" class="mobile-menu-item" aria-label="Upload conversations">
+              <span class="mobile-menu-icon">📁</span>
+              <span class="mobile-menu-text">Upload</span>
+            </button>
+            <button id="mobile-theme-toggle" class="mobile-menu-item" aria-label="Toggle between light and dark theme">
+              <span class="mobile-menu-icon" id="mobile-theme-icon">🌙</span>
+              <span class="mobile-menu-text">Theme</span>
+            </button>
+            <button id="mobile-reset-db-btn" class="mobile-menu-item mobile-danger-item" aria-label="Reset database">
+              <span class="mobile-menu-icon">🗑️</span>
+              <span class="mobile-menu-text">Reset</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="search-and-filters">
+          <div class="search-container search-mobile">
+            <fuzzy-search-bar id="conversation-search" placeholder="Search conversations..." min-score="0.3"
+              max-results="50" debounce-time="300"></fuzzy-search-bar>
+          </div>
+          <div class="filter-container" role="group" aria-label="Filter controls">
+            <label for="source-filter" class="visually-hidden">Filter by source</label>
+            <select id="source-filter" class="filter-select" aria-label="Filter conversations by source">
+              <option value="all">All Sources</option>
+              <option value="gpt">OpenAI/ChatGPT</option>
+              <option value="claude">Claude/Anthropic</option>
+            </select>
+            <label for="sort-order" class="visually-hidden">Sort order</label>
+            <select id="sort-order" class="filter-select" aria-label="Sort conversations">
+              <option value="newest">Newest First</option>
+              <option value="oldest">Oldest First</option>
+            </select>
+          </div>
+        </div>
+        <div id="conversation-list" class="conversation-list" role="list" aria-label="Conversations">
+          <!-- Conversation list items will be generated here -->
+          <div id="empty-conversation-list" class="empty-conversation-list" aria-live="polite">
+            <p>No conversations found</p>
+            <button id="sidebar-upload-btn" class="button">
+              Upload Files
+            </button>
+          </div>
+        </div>
+        <!-- Pagination container -->
+        <div id="pagination-container" class="pagination-container" aria-label="Pagination controls"></div>
+      </aside>
+
+      <!-- Main content area for displaying the selected conversation -->
+      <main id="main-content" class="chat-container" role="main">
+        <div id="empty-state" class="empty-state" aria-live="polite">
+          <!-- Content will be dynamically generated by JavaScript -->
+        </div>
+        <article id="conversation-view" class="conversation-view hidden" aria-labelledby="conversation-title">
+          <header class="conversation-header conversation-header-desktop">
+            <h2 id="conversation-title">Conversation Title</h2>
+            <div class="conversation-meta" aria-label="Conversation details">
+              <time id="conversation-date" datetime="">Date</time>
+              <span id="conversation-model">Model</span>
+            </div>
+          </header>
+
+          <div id="message-container" class="message-container" role="log" aria-live="polite"
+            aria-label="Conversation messages">
+            <!-- Messages will be generated here -->
+            <div id="message-scroll-loader" class="scroll-loader" aria-hidden="true">
+              <div class="loading-spinner"></div>
+              <span>Summoning more digital wisdom...</span>
+            </div>
+          </div>
+        </article>
+      </main>
+    </div>
+  </div>
+
+  <!-- Modal uploader that appears when the upload button is clicked -->
+  <div id="upload-modal" class="upload-modal" role="dialog" aria-labelledby="upload-modal-title" aria-modal="true"
+    hidden>
+    <div class="upload-modal-content">
+      <button class="close-modal" aria-label="Close upload modal">
+        &times;
+      </button>
+      <div class="upload-section">
+        <h2 id="upload-modal-title">Upload Conversations</h2>
+        <div id="drop-area" class="drop-area" role="region" aria-description="File upload area">
+          <p>Drag and drop your .zip or .dms file here</p>
+          <p>or</p>
+          <input type="file" id="file-input" accept=".zip,.dms" aria-label="Choose file to upload" />
+          <label for="file-input" class="file-input-label">Choose File</label>
+        </div>
+        <div id="upload-status" class="upload-status" role="status" aria-live="polite"></div>
+        <div id="progress-container" class="progress-container" style="display: none" role="progressbar"
+          aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div id="progress-bar" class="progress-bar"></div>
+        </div>
+        <div class="worker-status" id="worker-status" aria-live="polite"></div>
+        <div class="action-buttons modal-actions">
+          <button id="reset-db-btn" class="button" aria-label="Reset database">
+            Reset Database
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Structured Data for SEO -->
+  <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "ConvoKeep",
+        "applicationCategory": "UtilityApplication",
+        "operatingSystem": "Any",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "description": "A privacy-focused web application for archiving, viewing, and searching AI conversations from ChatGPT, Claude, and other large language models.",
+        "featureList": [
+          "Privacy-First Design - All data stays in your browser via IndexedDB",
+          "Multiple Source Support - Compatible with ChatGPT and Claude exports",
+          "Rich Search - Search conversation titles and content",
+          "Markdown Rendering with syntax highlighting"
+        ]
+      }
+    </script>
+
+  <!-- Theme script -->
+  <script src="js/theme.js" defer></script>
+
+  <!-- Menu toggle fallback script (non-module) -->
+  <script>
+    // Fallback for menu toggle in case the module loading is slow
+    document.addEventListener("DOMContentLoaded", function () {
+      const menuToggle = document.getElementById("menu-toggle");
+      const mainMenu = document.getElementById("main-menu");
+
+      if (menuToggle && mainMenu) {
+        menuToggle.addEventListener("click", function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+
+          if (mainMenu.classList.contains("active")) {
+            mainMenu.classList.remove("active");
+            menuToggle.setAttribute("aria-expanded", "false");
+          } else {
+            mainMenu.classList.add("active");
+            menuToggle.setAttribute("aria-expanded", "true");
+          }
+        });
+
+        // Close when clicking outside
+        document.addEventListener("click", function (event) {
+          if (
+            mainMenu.classList.contains("active") &&
+            !menuToggle.contains(event.target) &&
+            !mainMenu.contains(event.target)
+          ) {
+            mainMenu.classList.remove("active");
+            menuToggle.setAttribute("aria-expanded", "false");
+          }
+        });
+      }
+    });
+  </script>
+
+  <!-- Main scripts -->
+  <script type="module" src="js/index.js"></script>
+
+  <!-- Service Worker Registration for Offline Support -->
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker
+          .register("/service-worker.js")
+          .then((registration) => {
+            console.log("ServiceWorker registration successful");
+          })
+          .catch((error) => {
+            console.log("ServiceWorker registration failed:", error);
+          });
+      });
+    }
+  </script>
+</body>
+
+</html>
